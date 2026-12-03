@@ -363,9 +363,9 @@ const BOT_RESPONSES = [
   },
 ];
 
-const FALLBACK_REPLY = 'I\'m not sure about that — but our team will be! 😊<br>Please reach out directly:<br>💬 <a href="https://wa.me/923701892995" target="_blank">WhatsApp: +92 370 1892995</a><br>📞 <a href="tel:+923701892995">Call us</a>';
+const FALLBACK_REPLY = 'I\'m not sure about that — but our team will be! 😊<br>Please reach out directly:<br>💬 <a href="https://wa.me/923701892995" target="_blank">WhatsApp: +92 370 1892995</a><br>📞 <a href="tel:+923701892995">Call us</a><br><small style="color:var(--muted)">Seedha hamare team se rabta karen!</small>';
 
-const WELCOME_MSG = 'Assalam o Alaikum! 👋 I\'m the <strong>Donatello Assistant</strong>. I can help with programs, admission, vocational trades, our upcoming events, location, and more. How can I help you?';
+const WELCOME_MSG = 'Assalam o Alaikum! 👋 I\'m the <strong>Donatello Assistant</strong>. I can help with programs, admission, vocational trades, our upcoming events, location, and more. How can I help you?<br><small style="color:var(--muted)">Humara assistant aap ki madad ke liye hazir hai!</small>';
 
 function getBotReply(input) {
   const lower = input.toLowerCase();
@@ -402,11 +402,15 @@ function sendUserMessage(text) {
   if (!text.trim()) return;
   appendMsg(escapeHtml(text), 'user');
   chatInput.value = '';
+  setAvatarState('thinking');
 
   const dots = showTyping();
   setTimeout(() => {
     dots.remove();
-    appendMsg(getBotReply(text), 'bot');
+    const reply = getBotReply(text);
+    appendMsg(reply, 'bot');
+    setAvatarState('idle');
+    speak(reply);
   }, 800);
 }
 
@@ -430,7 +434,7 @@ chatToggle.addEventListener('click', () => {
 
   if (open && !chatOpened) {
     chatOpened = true;
-    setTimeout(() => appendMsg(WELCOME_MSG, 'bot'), 300);
+    setTimeout(() => { appendMsg(WELCOME_MSG, 'bot'); speak(WELCOME_MSG); }, 300);
     setTimeout(() => chatInput.focus(), 350);
   } else if (open) {
     setTimeout(() => chatInput.focus(), 100);
@@ -442,6 +446,8 @@ chatClose.addEventListener('click', () => {
   chatToggle.setAttribute('aria-expanded', 'false');
   chatWindow.setAttribute('aria-hidden', 'true');
   chatToggle.setAttribute('aria-label', 'Open chat with Donatello Assistant');
+  window.speechSynthesis && speechSynthesis.cancel();
+  setAvatarState('idle');
   chatToggle.focus();
 });
 
@@ -451,6 +457,71 @@ document.addEventListener('keydown', e => {
     chatWindow.classList.remove('open');
     chatToggle.setAttribute('aria-expanded', 'false');
     chatWindow.setAttribute('aria-hidden', 'true');
+    window.speechSynthesis && speechSynthesis.cancel();
+    setAvatarState('idle');
     chatToggle.focus();
   }
 });
+
+/* ============================================================
+   10. AVATAR — TTS / STT / state
+   ============================================================ */
+const AI_CONFIG = { enabled: false, endpoint: '' };
+
+const avatarFab = $('avatar-fab');
+const micBtn    = $('chat-mic');
+
+function setAvatarState(state) {
+  if (avatarFab) avatarFab.dataset.state = state;
+}
+
+// ── TTS ─────────────────────────────────────────────────────
+function speak(html) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const text = html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ').trim();
+  if (!text) return;
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = 'en-US';
+  utt.rate = 0.95;
+  utt.onstart = () => setAvatarState('speaking');
+  utt.onend   = () => setAvatarState('idle');
+  utt.onerror = () => setAvatarState('idle');
+  speechSynthesis.speak(utt);
+}
+
+// ── STT ─────────────────────────────────────────────────────
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null;
+if (SR) {
+  recog = new SR();
+  recog.lang = 'en-US';
+  recog.interimResults = false;
+  recog.maxAlternatives = 1;
+  recog.onresult = e => {
+    const transcript = e.results[0][0].transcript;
+    chatInput.value = transcript;
+    sendUserMessage(transcript);
+  };
+  recog.onstart = () => { setAvatarState('listening'); micBtn && micBtn.classList.add('active'); };
+  recog.onend   = () => { setAvatarState('idle');      micBtn && micBtn.classList.remove('active'); };
+  recog.onerror = () => { setAvatarState('idle');      micBtn && micBtn.classList.remove('active'); };
+}
+
+if (micBtn) {
+  if (!SR) {
+    micBtn.classList.add('hidden');
+  } else {
+    micBtn.addEventListener('click', () => {
+      if (avatarFab && avatarFab.dataset.state === 'listening') {
+        recog.stop();
+      } else {
+        window.speechSynthesis && speechSynthesis.cancel();
+        recog.start();
+      }
+    });
+  }
+}

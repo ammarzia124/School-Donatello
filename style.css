@@ -1206,7 +1206,7 @@ h1 {
   border: 2px solid rgba(237,93,152,.4);
   flex-shrink: 0;
 }
-.chat-name   { font-family: 'Fredoka', sans-serif; font-size: 1rem; color: var(--white); display: block; }
+.chat-name   { font-family: 'Inter', sans-serif; font-size: 1rem; font-weight: 600; color: var(--white); display: block; }
 .chat-status { font-size: .72rem; color: rgba(255,255,255,.6); display: flex; align-items: center; gap: .3em; }
 .online-dot  {
   display: inline-block;
@@ -1485,3 +1485,89 @@ h1 {
   .hero-chips     { gap: .3rem; }
   .chip           { font-size: .72rem; }
 }
+
+/* ===== AVATAR ===== */
+
+/* Restyle FAB to dark so avatar face reads clearly */
+.chat-toggle {
+  background: var(--navy-deep);
+  box-shadow: 0 4px 20px rgba(27,21,48,.5);
+  padding: 0;
+  overflow: hidden;
+}
+.chat-toggle:hover { background: var(--navy); transform: scale(1.07); }
+.chat-toggle::before { display: none; }
+
+.avatar-fab {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+
+.avatar-svg { width: 52px; height: 52px; display: block; }
+
+/* Idle: subtle float */
+[data-state="idle"] .avatar-svg { animation: av-float 3s ease-in-out infinite; }
+@keyframes av-float {
+  0%,100% { transform: translateY(0); }
+  50%     { transform: translateY(-3px); }
+}
+
+/* Eyes blink every 4s */
+.eye-left, .eye-right { animation: av-blink 4s ease-in-out infinite; }
+@keyframes av-blink {
+  0%,94%,100% { ry: 3; }
+  96%,98%     { ry: 0.4; }
+}
+
+/* Mouth: closed by default */
+.mouth-open, .mouth-inner { display: none; }
+
+/* Speaking state */
+[data-state="speaking"] .mouth-closed { display: none; }
+[data-state="speaking"] .mouth-open   { display: block; }
+[data-state="speaking"] .mouth-inner  { display: block; }
+[data-state="speaking"] .avatar-svg   { animation: av-speak-bob .4s ease-in-out infinite; }
+@keyframes av-speak-bob {
+  0%,100% { transform: translateY(0) scale(1); }
+  50%     { transform: translateY(-1px) scale(1.015); }
+}
+
+/* Listening state: pink ring pulses */
+[data-state="listening"] .avatar-ring {
+  position: absolute; inset: -6px;
+  border-radius: 50%;
+  border: 2.5px solid var(--pink);
+  animation: av-listen-ring 1s ease-out infinite;
+}
+@keyframes av-listen-ring {
+  0%   { transform: scale(1); opacity: .8; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+[data-state="listening"] .avatar-svg { animation: none; }
+
+/* Thinking state */
+[data-state="thinking"] .avatar-svg { animation: av-think .8s ease-in-out infinite alternate; }
+@keyframes av-think {
+  from { transform: translateX(-2px); }
+  to   { transform: translateX(2px); }
+}
+
+/* Mic button */
+.chat-mic {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--off-white);
+  border: 1.5px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+.chat-mic:hover, .chat-mic.active {
+  background: var(--pink-soft);
+  color: var(--pink);
+  border-color: var(--pink);
+}
+.chat-mic.hidden { display: none; }
