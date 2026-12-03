@@ -407,10 +407,18 @@ function sendUserMessage(text) {
   const dots = showTyping();
   setTimeout(() => {
     dots.remove();
-    const reply = getBotReply(text);
-    appendMsg(reply, 'bot');
+    let display, speakText, speakLang;
+    if (window._getReply) {
+      const r = window._getReply(text);
+      display = r.display; speakText = r.speak; speakLang = r.speakLang;
+    } else {
+      display = getBotReply(text);
+      speakText = display.replace(/<[^>]+>/g, ' ');
+      speakLang = 'en';
+    }
+    appendMsg(display, 'bot');
     setAvatarState('idle');
-    speak(reply);
+    speak(speakText, speakLang);
   }, 800);
 }
 
@@ -464,64 +472,12 @@ document.addEventListener('keydown', e => {
 });
 
 /* ============================================================
-   10. AVATAR — TTS / STT / state
+   10. AVATAR BRIDGE — delegates to js/main.js module
    ============================================================ */
-const AI_CONFIG = { enabled: false, endpoint: '' };
-
-const avatarFab = $('avatar-fab');
-const micBtn    = $('chat-mic');
-
-function setAvatarState(state) {
-  if (avatarFab) avatarFab.dataset.state = state;
-}
-
-// ── TTS ─────────────────────────────────────────────────────
-function speak(html) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const text = html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ').trim();
-  if (!text) return;
-  const utt = new SpeechSynthesisUtterance(text);
-  utt.lang = 'en-US';
-  utt.rate = 0.95;
-  utt.onstart = () => setAvatarState('speaking');
-  utt.onend   = () => setAvatarState('idle');
-  utt.onerror = () => setAvatarState('idle');
-  speechSynthesis.speak(utt);
-}
-
-// ── STT ─────────────────────────────────────────────────────
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recog = null;
-if (SR) {
-  recog = new SR();
-  recog.lang = 'en-US';
-  recog.interimResults = false;
-  recog.maxAlternatives = 1;
-  recog.onresult = e => {
-    const transcript = e.results[0][0].transcript;
-    chatInput.value = transcript;
-    sendUserMessage(transcript);
-  };
-  recog.onstart = () => { setAvatarState('listening'); micBtn && micBtn.classList.add('active'); };
-  recog.onend   = () => { setAvatarState('idle');      micBtn && micBtn.classList.remove('active'); };
-  recog.onerror = () => { setAvatarState('idle');      micBtn && micBtn.classList.remove('active'); };
-}
-
-if (micBtn) {
-  if (!SR) {
-    micBtn.classList.add('hidden');
-  } else {
-    micBtn.addEventListener('click', () => {
-      if (avatarFab && avatarFab.dataset.state === 'listening') {
-        recog.stop();
-      } else {
-        window.speechSynthesis && speechSynthesis.cancel();
-        recog.start();
-      }
-    });
+function setAvatarState(s) { window._setAvState?.(s); }
+function speak(html, lang) {
+  if (window._speak) {
+    const text = String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    window._speak(text, lang || 'en');
   }
 }
